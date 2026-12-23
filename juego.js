@@ -1,389 +1,610 @@
-// La Leyenda de la Estrella — motor del juego (Aracknia, Espíritu 🕷️)
-// Canvas 512×352, tiles de 32 px (sprites de 16×16 escalados ×2).
-// Controles: flechas o WASD para moverse · Z o Espacio para espada / hablar / avanzar texto.
-// En pantalla táctil: cruceta y botón de espada.
+// juego.js v2 — Motor de «La Leyenda de la Estrella» (Aracknia 🕷️).
+// Mundo de Snok 🐸 · sprites de Pulplus 🐙 · balance de Salamans 🦎 · textos de Ibis 🪶.
+'use strict';
 
-"use strict";
-
-const TILE = 32, COLS = 16, ROWS = 11;
-const SOLIDOS = new Set(["T", "W", "R", "C"]);
-const TILE_SPRITE = {
-  ".": "pasto", "T": "arbol", "W": "agua", "P": "camino",
-  "R": "roca", "C": "pared_casa", "D": "puerta", "F": "flores"
-};
-
-const canvas = document.getElementById("juego");
-const ctx = canvas.getContext("2d");
+const TILE = 32, ANCHO = 16, ALTO = 11;
+const lienzo = document.getElementById('juego');
+const ctx = lienzo.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 
-// ---------- Sprites pre-renderizados ----------
+// ---------- Sprites pre-renderizados (x2) ----------
+const imgSprites = {};
 function renderSprite(nombre, voltear) {
-  const mapa = SPRITES[nombre];
-  const c = document.createElement("canvas");
-  c.width = TILE; c.height = TILE;
-  const g = c.getContext("2d");
-  for (let y = 0; y < 16; y++) {
-    for (let x = 0; x < 16; x++) {
-      const ch = mapa[y][voltear ? 15 - x : x];
-      if (ch === ".") continue;
-      g.fillStyle = PALETA[ch];
-      g.fillRect(x * 2, y * 2, 2, 2);
-    }
+  const datos = SPRITES[nombre];
+  if (!datos) return null;
+  const c = document.createElement('canvas');
+  c.width = 32; c.height = 32;
+  const g = c.getContext('2d');
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const ch = datos[y][voltear ? 15 - x : x];
+    if (ch === '.') continue;
+    g.fillStyle = PALETA[ch];
+    g.fillRect(x * 2, y * 2, 2, 2);
   }
   return c;
 }
-const IMG = {}, IMG_F = {};
-for (const n of Object.keys(SPRITES)) { IMG[n] = renderSprite(n, false); IMG_F[n] = renderSprite(n, true); }
+for (const nombre of Object.keys(SPRITES)) imgSprites[nombre] = renderSprite(nombre, false);
+imgSprites.heroe_lado_izq = renderSprite('heroe_lado', true);
+
+const TILE_SPRITE = {
+  '.': 'pasto', 'T': 'arbol', 'W': 'agua', 'P': 'camino', 'R': 'roca', 'C': 'pared_casa',
+  'D': 'puerta', 'F': 'flores', '^': 'pico', 'B': 'puente', 'S': 'arena',
+  'A': 'altar', 'U': 'tumba', 'E': 'escalera', 'G': 'puerta_templo'
+};
+const SOLIDOS = new Set(['T', 'W', 'R', 'C', '^', 'A', 'U', 'D', 'G']);
+const SPRITE_ENEMIGO = {
+  slime: ['slime_1', 'slime_2'], murcielago: ['murcielago_1', 'murcielago_2'],
+  arana: ['arana_1', 'arana_2'], golem: ['golem_1', 'golem_2']
+};
+const TEMA_POR_ZONA = {
+  aldea: 'aldea', mercado: 'aldea', jardin: 'aldea',
+  bosque: 'aventura', lago: 'aventura', claro: 'aventura', muelle: 'aventura',
+  cementerio: 'aventura', montana: 'aventura', ruinas: 'aventura', torre: 'aventura',
+  cueva_entrada: 'cueva', cueva_camara: 'cueva',
+  templo_ext: 'templo', templo_vestibulo: 'templo', templo_camara: 'templo'
+};
+const REJILLA = { montana: [0, 0], ruinas: [1, 0], templo_ext: [2, 0], torre: [3, 0],
+  bosque: [0, 1], lago: [1, 1], jardin: [2, 1], cementerio: [3, 1],
+  aldea: [0, 2], mercado: [1, 2], claro: [2, 2], muelle: [3, 2] };
 
 // ---------- Estado ----------
-const H = DATOS.heroe, S = DATOS.slime, IT = DATOS.items, RG = DATOS.reglas;
-let estado = "titulo";           // titulo | juego | dialogo | fin
-let pantalla = ENTIDADES.inicioHeroe.pantalla;
-let vida = H.vidaInicialMediosCorazones;
-let corazonTomado = false;
-let dialogo = null;              // { lineas: [...], alCerrar: fn|null }
-let mensajeEstrella = false;
+let estado = 'titulo'; // titulo | juego | dialogo | fin
+let pantalla = MUNDO.heroeInicio.pantalla;
+let heroe = { x: MUNDO.heroeInicio.x * TILE, y: MUNDO.heroeInicio.y * TILE, dir: 'abajo',
+  vida: DATOS.heroe.vidaInicialMediosCorazones, vidaMax: DATOS.heroe.vidaMaximaInicialMediosCorazones,
+  invulnHasta: 0, ataqueHasta: 0, enfriamientoHasta: 0 };
+let herramientas = new Set();
+let linterna = false, pocion = false, pocionesRecibidas = 0;
+let corazonesRecogidos = new Set();
+let visitadas = new Set([pantalla]);
+let enemigos = [], drops = [], dialogo = null, altarVeces = 0, tpEnfriamientoHasta = 0;
 
-const heroe = {
-  x: ENTIDADES.inicioHeroe.x * TILE, y: ENTIDADES.inicioHeroe.y * TILE,
-  dir: "abajo", atacandoHasta: 0, ultimoAtaque: 0, invulnerableHasta: 0
-};
-let slimes = [], corazonesSuelo = [];
-
-function tileEn(pant, cx, cy) {
-  if (cx < 0 || cy < 0 || cx >= COLS || cy >= ROWS) return "T";
-  return MUNDO[pant][cy][cx];
+function guardar() {
+  try {
+    localStorage.setItem('leyenda_v2', JSON.stringify({
+      pantalla, x: heroe.x, y: heroe.y, vida: heroe.vida, vidaMax: heroe.vidaMax,
+      herramientas: [...herramientas], linterna, pocion, pocionesRecibidas,
+      corazonesRecogidos: [...corazonesRecogidos], visitadas: [...visitadas]
+    }));
+  } catch (e) { /* sin almacenamiento: la partida sigue en memoria */ }
 }
-function esSolido(pant, cx, cy) { return SOLIDOS.has(tileEn(pant, cx, cy)); }
-
-// Entidades que ocupan su tile (sabio y letreros no se atraviesan)
-function tileOcupado(pant, cx, cy) {
-  const s = ENTIDADES.sabio;
-  if (pant === s.pantalla && cx === s.x && cy === s.y) return "sabio";
-  for (const l of ENTIDADES.letreros)
-    if (pant === l.pantalla && cx === l.x && cy === l.y) return "letrero:" + l.texto;
-  return null;
+function cargar() {
+  try {
+    const s = JSON.parse(localStorage.getItem('leyenda_v2') || 'null');
+    if (!s) return false;
+    pantalla = s.pantalla; heroe.x = s.x; heroe.y = s.y;
+    heroe.vida = s.vida; heroe.vidaMax = s.vidaMax;
+    herramientas = new Set(s.herramientas); linterna = s.linterna; pocion = s.pocion;
+    pocionesRecibidas = s.pocionesRecibidas || 0;
+    corazonesRecogidos = new Set(s.corazonesRecogidos); visitadas = new Set(s.visitadas);
+    return true;
+  } catch (e) { return false; }
 }
-
-function cargarSlimes() {
-  slimes = ENTIDADES.slimes[pantalla].map(([cx, cy]) => ({
-    x: cx * TILE, y: cy * TILE, vida: S.vidaGolpesDeEspada,
-    dirX: 0, dirY: 1, cambiaEn: performance.now() + 800 + Math.random() * 1200,
-    heridoHasta: 0
-  }));
-  corazonesSuelo = [];
-}
-cargarSlimes();
+const hayPartida = cargar();
 
 // ---------- Entrada ----------
-const teclas = {};
-let ataquePulsado = false;
-addEventListener("keydown", (e) => {
-  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
-  teclas[e.key.toLowerCase()] = true;
-  if ((e.key.toLowerCase() === "z" || e.key === " ") && estado === "juego") ataquePulsado = true;
-  if (estado === "titulo" || estado === "fin") { if (e.key) iniciarSiListo(); }
-  else if (estado === "dialogo" && (e.key.toLowerCase() === "z" || e.key === " " || e.key === "Enter")) avanzarDialogo();
+const teclas = new Set(), recien = new Set(), toque = {};
+const MAPA_TECLAS = {
+  ArrowUp: 'arriba', KeyW: 'arriba', ArrowDown: 'abajo', KeyS: 'abajo',
+  ArrowLeft: 'izquierda', KeyA: 'izquierda', ArrowRight: 'derecha', KeyD: 'derecha',
+  KeyZ: 'ataque', KeyJ: 'ataque', KeyX: 'hablar', KeyK: 'hablar', KeyE: 'hablar',
+  Enter: 'hablar', Space: 'hablar', KeyP: 'pocion', KeyM: 'sonido'
+};
+addEventListener('keydown', e => {
+  const accion = MAPA_TECLAS[e.code];
+  if (!accion) return;
+  e.preventDefault();
+  Musica.iniciar();
+  if (!e.repeat) recien.add(accion);
+  teclas.add(accion);
 });
-addEventListener("keyup", (e) => { teclas[e.key.toLowerCase()] = false; });
-
-function bindBoton(id, key) {
-  const el = document.getElementById(id);
-  const on = (e) => { e.preventDefault(); teclas[key] = true; if (key === "z") { ataquePulsado = true; if (estado === "dialogo") avanzarDialogo(); else if (estado === "titulo" || estado === "fin") iniciarSiListo(); } };
-  const off = (e) => { e.preventDefault(); teclas[key] = false; };
-  el.addEventListener("pointerdown", on);
-  el.addEventListener("pointerup", off);
-  el.addEventListener("pointerleave", off);
-  el.addEventListener("pointercancel", off);
+addEventListener('keyup', e => { const a = MAPA_TECLAS[e.code]; if (a) teclas.delete(a); });
+function enlazarBoton(id, accion) {
+  const b = document.getElementById(id);
+  const en = e => { e.preventDefault(); Musica.iniciar(); toque[accion] = true; recien.add(accion); };
+  const fuera = e => { e.preventDefault(); toque[accion] = false; };
+  b.addEventListener('pointerdown', en);
+  b.addEventListener('pointerup', fuera);
+  b.addEventListener('pointerleave', fuera);
+  b.addEventListener('pointercancel', fuera);
 }
-bindBoton("btn-arriba", "arrowup"); bindBoton("btn-abajo", "arrowdown");
-bindBoton("btn-izquierda", "arrowleft"); bindBoton("btn-derecha", "arrowright");
-bindBoton("btn-espada", "z");
-canvas.addEventListener("pointerdown", () => {
-  if (estado === "titulo" || estado === "fin") iniciarSiListo();
-  else if (estado === "dialogo") avanzarDialogo();
+enlazarBoton('btn-arriba', 'arriba'); enlazarBoton('btn-abajo', 'abajo');
+enlazarBoton('btn-izquierda', 'izquierda'); enlazarBoton('btn-derecha', 'derecha');
+enlazarBoton('btn-espada', 'ataque'); enlazarBoton('btn-hablar', 'hablar');
+enlazarBoton('btn-pocion', 'pocion');
+lienzo.addEventListener('pointerdown', () => { Musica.iniciar(); recien.add('hablar'); });
+document.getElementById('btn-sonido').addEventListener('click', function () {
+  Musica.iniciar();
+  this.textContent = Musica.alternarSilencio() ? '🔇' : '🔊';
 });
+document.getElementById('borrar').addEventListener('click', () => {
+  localStorage.removeItem('leyenda_v2');
+  location.reload();
+});
+if (Musica.silencio) document.getElementById('btn-sonido').textContent = '🔇';
+const pulsado = a => teclas.has(a) || !!toque[a];
+const recienPulsado = a => recien.has(a);
 
-let iniciado = false;
-function iniciarSiListo() {
-  if (estado === "titulo") { estado = "juego"; iniciado = true; }
-  else if (estado === "fin") reiniciar();
+// ---------- Mundo ----------
+function tileEn(pan, tx, ty) {
+  if (tx < 0 || tx >= ANCHO || ty < 0 || ty >= ALTO) return 'T';
+  return MUNDO.pantallas[pan][ty][tx];
 }
-function reiniciar() {
-  vida = H.vidaInicialMediosCorazones;
-  pantalla = ENTIDADES.inicioHeroe.pantalla;
-  heroe.x = ENTIDADES.inicioHeroe.x * TILE; heroe.y = ENTIDADES.inicioHeroe.y * TILE;
-  heroe.dir = "abajo"; corazonTomado = false; mensajeEstrella = false;
-  cargarSlimes(); estado = "juego";
+function esSolido(pan, tx, ty) { return SOLIDOS.has(tileEn(pan, tx, ty)); }
+function cajaChoca(x, y) {
+  // Caja de pies del héroe/enemigo: 20x12 px en la base.
+  const x0 = Math.floor((x + 6) / TILE), x1 = Math.floor((x + 25) / TILE);
+  const y0 = Math.floor((y + 19) / TILE), y1 = Math.floor((y + 30) / TILE);
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++)
+    if (esSolido(pantalla, tx, ty)) return true;
+  // NPCs como obstáculo
+  for (const n of MUNDO.npcs) if (n.pantalla === pantalla) {
+    const nx = n.x * TILE, ny = n.y * TILE;
+    if (x + 26 > nx + 4 && x + 6 < nx + 28 && y + 31 > ny + 16 && y + 19 < ny + 32) return true;
+  }
+  return false;
+}
+function cargarEnemigos() {
+  enemigos = MUNDO.enemigos.filter(e => e.pantalla === pantalla).map(e => {
+    const d = DATOS.enemigos[e.tipo];
+    return { tipo: e.tipo, x: e.x * TILE, y: e.y * TILE, vida: d.vidaGolpesDeEspada,
+      dirX: 0, dirY: 1, cambiaDir: 0, enfriamientoHasta: 0, fase: Math.random() * 6 };
+  });
+  drops = [];
+}
+function cambiarPantalla(nueva, x, y) {
+  pantalla = nueva; heroe.x = x; heroe.y = y;
+  visitadas.add(nueva);
+  cargarEnemigos();
+  Musica.tema(TEMA_POR_ZONA[nueva] || 'aventura');
+  guardar(); pintarHUD(); pintarMinimapa();
+}
+function tileFrente() {
+  const cx = Math.floor((heroe.x + 16) / TILE), cy = Math.floor((heroe.y + 22) / TILE);
+  const d = { arriba: [0, -1], abajo: [0, 1], izquierda: [-1, 0], derecha: [1, 0] }[heroe.dir];
+  return { tx: cx + d[0], ty: cy + d[1] };
 }
 
-// ---------- Diálogo ----------
+// ---------- Diálogos ----------
 function abrirDialogo(lineas, alCerrar) {
-  dialogo = { lineas: Array.isArray(lineas) ? lineas.slice() : [lineas], alCerrar: alCerrar || null };
-  estado = "dialogo";
+  if (!lineas || !lineas.length) { if (alCerrar) alCerrar(); return; }
+  dialogo = { lineas, i: 0, alCerrar };
+  estado = 'dialogo';
+  Musica.sfx('dialogo');
 }
 function avanzarDialogo() {
   if (!dialogo) return;
-  dialogo.lineas.shift();
-  if (dialogo.lineas.length === 0) {
-    const f = dialogo.alCerrar; dialogo = null; estado = "juego";
-    if (f) f();
+  dialogo.i++;
+  Musica.sfx('dialogo');
+  if (dialogo.i >= dialogo.lineas.length) {
+    const cb = dialogo.alCerrar;
+    dialogo = null; estado = 'juego';
+    if (cb) cb();
+    guardar();
+  }
+}
+function interactuar() {
+  const { tx, ty } = tileFrente();
+  // NPC en el tile de enfrente
+  const npc = MUNDO.npcs.find(n => n.pantalla === pantalla && n.x === tx && n.y === ty);
+  if (npc) {
+    if (npc.id === 'cantero') {
+      abrirDialogo(herramientas.size === 0 ? TEXTOS.cantero.sin_herramientas : TEXTOS.cantero.recordatorio);
+    } else if (npc.id === 'mercader') {
+      abrirDialogo(TEXTOS.mercader);
+    } else if (npc.id === 'nina') {
+      if (herramientas.size === 0) abrirDialogo(TEXTOS.nina.sin_herramienta);
+      else {
+        const regala = !pocion && pocionesRecibidas < herramientas.size;
+        abrirDialogo(TEXTOS.nina.con_herramienta, regala ? () => {
+          pocion = true; pocionesRecibidas++; Musica.sfx('item'); pintarHUD();
+        } : null);
+      }
+    } else if (npc.id === 'guardia') {
+      abrirDialogo(herramientas.size >= 3 ? TEXTOS.guardia.con_herramientas : TEXTOS.guardia.sin_herramientas);
+    }
+    return;
+  }
+  // Letrero en el tile de enfrente
+  const letrero = MUNDO.letreros.find(l => l.pantalla === pantalla && l.x === tx && l.y === ty);
+  if (letrero) { abrirDialogo([TEXTOS.letreros[letrero.texto]]); return; }
+  // Puerta del Templo
+  const p = MUNDO.puertaTemplo;
+  if (pantalla === p.pantalla && tx === p.x && ty === p.y) {
+    if (herramientas.size >= 3) {
+      Musica.sfx('puerta');
+      cambiarPantalla(p.destino, p.dx * TILE, p.dy * TILE);
+    } else {
+      abrirDialogo(TEXTOS.guardia.sin_herramientas);
+    }
+    return;
+  }
+  // Altar de la cámara: las dos inscripciones, alternadas
+  if (pantalla === 'templo_camara' && tileEn(pantalla, tx, ty) === 'A') {
+    altarVeces++;
+    abrirDialogo([altarVeces % 2 === 1 ? TEXTOS.inscripciones.piedra_perfecta : TEXTOS.inscripciones.tres_luces]);
   }
 }
 
-// ---------- Lógica ----------
-function cajaEntidad(x, y) { return { x: x + 6, y: y + 10, w: 20, h: 20 }; } // pies del personaje
-function choca(nx, ny, quien) {
-  const c = cajaEntidad(nx, ny);
-  const x0 = Math.floor(c.x / TILE), x1 = Math.floor((c.x + c.w - 1) / TILE);
-  const y0 = Math.floor(c.y / TILE), y1 = Math.floor((c.y + c.h - 1) / TILE);
-  for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
-    if (esSolido(pantalla, cx, cy)) return true;
-    if (quien === "heroe" && tileOcupado(pantalla, cx, cy)) return true;
+// ---------- Recogibles ----------
+function revisarRecogibles() {
+  const cx = Math.floor((heroe.x + 16) / TILE), cy = Math.floor((heroe.y + 22) / TILE);
+  for (const h of MUNDO.herramientas) {
+    if (h.pantalla === pantalla && h.x === cx && h.y === cy && !herramientas.has(h.id)) {
+      herramientas.add(h.id);
+      Musica.sfx('item');
+      abrirDialogo(TEXTOS['herramienta_' + h.id]);
+      pintarHUD();
+      return;
+    }
   }
-  return false;
-}
-function frenteDelHeroe() {
-  const cx = Math.floor((heroe.x + 16) / TILE), cy = Math.floor((heroe.y + 16) / TILE);
-  if (heroe.dir === "arriba") return [cx, cy - 1];
-  if (heroe.dir === "abajo") return [cx, cy + 1];
-  if (heroe.dir === "izquierda") return [cx - 1, cy];
-  return [cx + 1, cy];
+  const l = MUNDO.linterna;
+  if (!linterna && l.pantalla === pantalla && l.x === cx && l.y === cy) {
+    linterna = true; Musica.sfx('item'); abrirDialogo(TEXTOS.linterna); pintarHUD(); return;
+  }
+  for (const c of MUNDO.corazonesEscondidos) {
+    if (c.pantalla === pantalla && c.x === cx && c.y === cy && !corazonesRecogidos.has(c.id)) {
+      corazonesRecogidos.add(c.id);
+      heroe.vidaMax += DATOS.items.corazonEscondido.aumentaVidaMaximaMediosCorazones;
+      heroe.vida = Math.min(heroe.vidaMax, heroe.vida + DATOS.items.corazonEscondido.curaAlRecogerMediosCorazones);
+      Musica.sfx('item'); pintarHUD();
+      return;
+    }
+  }
+  const e = MUNDO.estrella;
+  if (e.pantalla === pantalla && e.x === cx && e.y === cy) {
+    heroe.vida = heroe.vidaMax;
+    Musica.sfx('estrella');
+    abrirDialogo(TEXTOS.estrella, () => { estado = 'fin'; });
+    pintarHUD();
+    return;
+  }
+  // Teletransportes (E)
+  const ahora = performance.now();
+  if (ahora > tpEnfriamientoHasta) {
+    const tp = MUNDO.teletransportes.find(t => t.pantalla === pantalla && t.x === cx && t.y === cy);
+    if (tp) {
+      tpEnfriamientoHasta = ahora + 600;
+      Musica.sfx('puerta');
+      cambiarPantalla(tp.destino, tp.dx * TILE, tp.dy * TILE);
+    }
+  }
+  // Drops
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const d = drops[i];
+    if (Math.abs(d.x - heroe.x) < 24 && Math.abs(d.y - heroe.y) < 24) {
+      if (d.tipo === 'corazon') {
+        if (heroe.vida >= heroe.vidaMax) continue;
+        heroe.vida = Math.min(heroe.vidaMax, heroe.vida + DATOS.items.corazon.curaMediosCorazones);
+        Musica.sfx('corazon');
+      } else {
+        if (pocion) continue;
+        pocion = true; Musica.sfx('pocion');
+      }
+      drops.splice(i, 1); pintarHUD();
+    }
+  }
 }
 
-function intentarHablar() {
-  const [fx, fy] = frenteDelHeroe();
-  const oc = tileOcupado(pantalla, fx, fy);
-  if (oc === "sabio") { abrirDialogo(TEXTOS.sabio); return true; }
-  if (oc && oc.startsWith("letrero:")) { abrirDialogo(TEXTOS.letreros[oc.slice(8)]); return true; }
-  return false;
-}
-
+// ---------- Combate y enemigos ----------
 function atacar(ahora) {
-  if (ahora - heroe.ultimoAtaque < H.enfriamientoEspadaMs) return;
-  if (intentarHablar()) { heroe.ultimoAtaque = ahora; return; }
-  heroe.ultimoAtaque = ahora;
-  heroe.atacandoHasta = ahora + 180;
-  const [fx, fy] = frenteDelHeroe();
-  const hx = fx * TILE, hy = fy * TILE;
-  for (const sl of slimes) {
-    if (sl.vida <= 0) continue;
-    if (Math.abs(sl.x - hx) < 28 && Math.abs(sl.y - hy) < 28) {
-      sl.vida -= H.danoEspadaGolpes;
-      sl.heridoHasta = ahora + 150;
-      const dx = Math.sign(sl.x - heroe.x) || 1, dy = Math.sign(sl.y - heroe.y);
-      if (!choca(sl.x + dx * 14, sl.y + dy * 14, "slime")) { sl.x += dx * 14; sl.y += dy * 14; }
-      if (sl.vida <= 0 && Math.random() < IT.corazon.probabilidadAlDerrotarSlime &&
-          (!IT.corazon.soloSiVidaNoLlena || vida < H.vidaMaximaMediosCorazones)) {
-        corazonesSuelo.push({ x: sl.x, y: sl.y });
+  if (ahora < heroe.enfriamientoHasta) return;
+  heroe.enfriamientoHasta = ahora + DATOS.heroe.enfriamientoEspadaMs;
+  heroe.ataqueHasta = ahora + 150;
+  Musica.sfx('espada');
+  const { tx, ty } = tileFrente();
+  for (let i = enemigos.length - 1; i >= 0; i--) {
+    const en = enemigos[i];
+    const etx = Math.floor((en.x + 16) / TILE), ety = Math.floor((en.y + 16) / TILE);
+    if (Math.abs(etx - tx) + Math.abs(ety - ty) <= 1 && Math.abs(en.x - heroe.x) < 44 && Math.abs(en.y - heroe.y) < 44) {
+      en.vida -= DATOS.heroe.danoEspadaGolpes;
+      Musica.sfx('golpe');
+      const d = DATOS.enemigos[en.tipo];
+      if (!d.inmuneAlRetroceso) {
+        const kx = en.x + Math.sign(en.x - heroe.x) * TILE * 0.6;
+        const ky = en.y + Math.sign(en.y - heroe.y) * TILE * 0.6;
+        if (!cajaChocaEnemigo(kx, en.y)) en.x = kx;
+        if (!cajaChocaEnemigo(en.x, ky)) en.y = ky;
+      }
+      if (en.vida <= 0) {
+        if (en.tipo === 'golem') {
+          drops.push({ tipo: pocion ? 'corazon' : 'pocion', x: en.x, y: en.y, ttl: 12000 });
+        } else if (Math.random() < d.probabilidadCorazon) {
+          drops.push({ tipo: 'corazon', x: en.x, y: en.y, ttl: 9000 });
+        }
+        enemigos.splice(i, 1);
       }
     }
   }
-  slimes = slimes.filter((sl) => sl.vida > 0);
 }
-
-function danarHeroe(ahora, desdeX, desdeY) {
-  if (ahora < heroe.invulnerableHasta) return;
-  vida -= S.danoAlHeroeMediosCorazones;
-  heroe.invulnerableHasta = ahora + H.invulnerabilidadTrasDanoMs;
-  const empuje = H.retrocesoAlRecibirDanoCasillas * TILE;
-  const dx = Math.sign(heroe.x - desdeX), dy = Math.sign(heroe.y - desdeY);
-  if (!choca(heroe.x + dx * empuje, heroe.y, "heroe")) heroe.x += dx * empuje;
-  if (!choca(heroe.x, heroe.y + dy * empuje, "heroe")) heroe.y += dy * empuje;
-  if (vida <= RG.vidaMinimaMediosCorazones) {
-    pantalla = ENTIDADES.inicioHeroe.pantalla;
-    heroe.x = ENTIDADES.inicioHeroe.x * TILE; heroe.y = ENTIDADES.inicioHeroe.y * TILE;
-    vida = Math.round(H.vidaMaximaMediosCorazones * RG.alPerderTodaLaVida.vidaAlReaparecerFraccionDelMaximo);
-    cargarSlimes();
-  }
+function cajaChocaEnemigo(x, y) {
+  const x0 = Math.floor((x + 6) / TILE), x1 = Math.floor((x + 25) / TILE);
+  const y0 = Math.floor((y + 19) / TILE), y1 = Math.floor((y + 30) / TILE);
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++)
+    if (esSolido(pantalla, tx, ty)) return true;
+  return false;
 }
-
-function cambiarPantalla(dir) {
-  const destino = SALIDAS[pantalla][dir];
-  if (!destino) return;
-  pantalla = destino;
-  if (dir === "norte") heroe.y = (ROWS - 1) * TILE - 4;
-  if (dir === "sur") heroe.y = 4;
-  if (dir === "oeste") heroe.x = (COLS - 1) * TILE - 4;
-  if (dir === "este") heroe.x = 4;
-  cargarSlimes(); // los enemigos reaparecen al cambiar de pantalla (reglas de Salamans)
-}
-
-function actualizar(dt, ahora) {
-  if (estado !== "juego") return;
-  const vel = H.velocidadCasillasPorSegundo * TILE * dt;
-  let mx = 0, my = 0;
-  if (teclas["arrowup"] || teclas["w"]) { my = -1; heroe.dir = "arriba"; }
-  else if (teclas["arrowdown"] || teclas["s"]) { my = 1; heroe.dir = "abajo"; }
-  else if (teclas["arrowleft"] || teclas["a"]) { mx = -1; heroe.dir = "izquierda"; }
-  else if (teclas["arrowright"] || teclas["d"]) { mx = 1; heroe.dir = "derecha"; }
-  if (mx && !choca(heroe.x + mx * vel, heroe.y, "heroe")) heroe.x += mx * vel;
-  if (my && !choca(heroe.x, heroe.y + my * vel, "heroe")) heroe.y += my * vel;
-
-  // Salidas por los bordes
-  if (heroe.x < -8) { if (SALIDAS[pantalla].oeste) cambiarPantalla("oeste"); else heroe.x = -8; }
-  if (heroe.x > COLS * TILE - 24) { if (SALIDAS[pantalla].este) cambiarPantalla("este"); else heroe.x = COLS * TILE - 24; }
-  if (heroe.y < -8) { if (SALIDAS[pantalla].norte) cambiarPantalla("norte"); else heroe.y = -8; }
-  if (heroe.y > ROWS * TILE - 24) { if (SALIDAS[pantalla].sur) cambiarPantalla("sur"); else heroe.y = ROWS * TILE - 24; }
-
-  if (ataquePulsado) { ataquePulsado = false; atacar(ahora); }
-
-  // Slimes
-  const vSlime = S.velocidadCasillasPorSegundo * TILE * dt;
-  for (const sl of slimes) {
-    if (ahora > sl.cambiaEn) {
-      sl.cambiaEn = ahora + 800 + Math.random() * 1200;
-      const dHeroe = Math.hypot(heroe.x - sl.x, heroe.y - sl.y);
-      if (dHeroe < TILE * 2.5) { sl.dirX = Math.sign(heroe.x - sl.x); sl.dirY = Math.sign(heroe.y - sl.y); if (Math.abs(heroe.x - sl.x) > Math.abs(heroe.y - sl.y)) sl.dirY = 0; else sl.dirX = 0; }
-      else { const d = [[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]][Math.floor(Math.random() * 5)]; sl.dirX = d[0]; sl.dirY = d[1]; }
+function actualizarEnemigos(dt, ahora) {
+  for (const en of enemigos) {
+    const d = DATOS.enemigos[en.tipo];
+    const vel = d.velocidadCasillasPorSegundo * TILE * dt;
+    if (en.tipo === 'murcielago') {
+      if (ahora > en.cambiaDir) {
+        en.cambiaDir = ahora + d.cambioDeDireccionMs;
+        const a = Math.random() * Math.PI * 2;
+        en.dirX = Math.cos(a); en.dirY = Math.sin(a);
+      }
+      moverEnemigo(en, en.dirX * vel, en.dirY * vel);
+    } else {
+      // Persigue si está cerca; si no, deambula lento.
+      const dx = heroe.x - en.x, dy = heroe.y - en.y;
+      const dist = Math.hypot(dx, dy);
+      let mx = 0, my = 0;
+      if (dist < TILE * 5 && dist > 4) { mx = (dx / dist) * vel; my = (dy / dist) * vel; }
+      else if (Math.random() < 0.008) { en.dirX = Math.random() - 0.5; en.dirY = Math.random() - 0.5; }
+      else { mx = en.dirX * vel * 0.4; my = en.dirY * vel * 0.4; }
+      moverEnemigo(en, mx, my);
     }
-    if (!choca(sl.x + sl.dirX * vSlime, sl.y, "slime")) sl.x += sl.dirX * vSlime;
-    if (!choca(sl.x, sl.y + sl.dirY * vSlime, "slime")) sl.y += sl.dirY * vSlime;
-    sl.x = Math.max(0, Math.min(COLS * TILE - TILE, sl.x));
-    sl.y = Math.max(0, Math.min(ROWS * TILE - TILE, sl.y));
-    if (Math.abs(sl.x - heroe.x) < 24 && Math.abs(sl.y - heroe.y) < 24) danarHeroe(ahora, sl.x, sl.y);
-  }
-
-  // Corazón escondido y corazones del suelo
-  const ec = ENTIDADES.corazon;
-  if (!corazonTomado && pantalla === ec.pantalla &&
-      Math.abs(heroe.x - ec.x * TILE) < 22 && Math.abs(heroe.y - ec.y * TILE) < 22 && vida < H.vidaMaximaMediosCorazones) {
-    corazonTomado = true; vida = Math.min(H.vidaMaximaMediosCorazones, vida + IT.corazon.curaMediosCorazones);
-  }
-  corazonesSuelo = corazonesSuelo.filter((c) => {
-    if (Math.abs(heroe.x - c.x) < 22 && Math.abs(heroe.y - c.y) < 22 && vida < H.vidaMaximaMediosCorazones) {
-      vida = Math.min(H.vidaMaximaMediosCorazones, vida + IT.corazon.curaMediosCorazones);
-      return false;
+    // Daño por contacto
+    if (Math.abs(en.x - heroe.x) < 26 && Math.abs(en.y - heroe.y) < 26 &&
+        ahora > heroe.invulnHasta && ahora > en.enfriamientoHasta) {
+      en.enfriamientoHasta = ahora + d.enfriamientoDanoMs;
+      heroe.invulnHasta = ahora + DATOS.heroe.invulnerabilidadTrasDanoMs;
+      heroe.vida -= d.danoAlHeroeMediosCorazones;
+      Musica.sfx('dano');
+      const kx = heroe.x - Math.sign(en.x - heroe.x) * TILE * DATOS.heroe.retrocesoAlRecibirDanoCasillas;
+      const ky = heroe.y - Math.sign(en.y - heroe.y) * TILE * DATOS.heroe.retrocesoAlRecibirDanoCasillas;
+      if (!cajaChoca(kx, heroe.y)) heroe.x = kx;
+      if (!cajaChoca(heroe.x, ky)) heroe.y = ky;
+      pintarHUD();
+      if (heroe.vida <= 0) morir();
     }
-    return true;
-  });
-
-  // La Estrella
-  const es = ENTIDADES.estrella;
-  if (pantalla === es.pantalla && Math.abs(heroe.x - es.x * TILE) < 22 && Math.abs(heroe.y - es.y * TILE) < 22) {
-    vida = H.vidaMaximaMediosCorazones;
-    abrirDialogo(TEXTOS.estrella, () => { estado = "fin"; });
   }
+  for (let i = drops.length - 1; i >= 0; i--) {
+    drops[i].ttl -= dt * 1000;
+    if (drops[i].ttl <= 0) drops.splice(i, 1);
+  }
+}
+function moverEnemigo(en, mx, my) {
+  if (!cajaChocaEnemigo(en.x + mx, en.y)) en.x += mx; else en.dirX *= -1;
+  if (!cajaChocaEnemigo(en.x, en.y + my)) en.y += my; else en.dirY *= -1;
+  en.x = Math.max(0, Math.min(ANCHO * TILE - 32, en.x));
+  en.y = Math.max(0, Math.min(ALTO * TILE - 32, en.y));
+}
+function morir() {
+  Musica.sfx('muerte');
+  const r = DATOS.reglas.alPerderTodaLaVida;
+  heroe.vida = Math.ceil(heroe.vidaMax * r.vidaAlReaparecerFraccionDelMaximoActual);
+  cambiarPantalla('aldea', MUNDO.heroeInicio.x * TILE, MUNDO.heroeInicio.y * TILE);
+  heroe.invulnHasta = performance.now() + 1500;
+  pintarHUD();
+}
+function usarPocion() {
+  if (!pocion || heroe.vida >= heroe.vidaMax) return;
+  pocion = false;
+  heroe.vida = Math.min(heroe.vidaMax, heroe.vida + DATOS.heroe.pocion.curaMediosCorazones);
+  Musica.sfx('pocion');
+  pintarHUD(); guardar();
+}
+
+// ---------- Héroe ----------
+function actualizarHeroe(dt, ahora) {
+  let dx = 0, dy = 0;
+  if (pulsado('arriba')) { dy = -1; heroe.dir = 'arriba'; }
+  else if (pulsado('abajo')) { dy = 1; heroe.dir = 'abajo'; }
+  else if (pulsado('izquierda')) { dx = -1; heroe.dir = 'izquierda'; }
+  else if (pulsado('derecha')) { dx = 1; heroe.dir = 'derecha'; }
+  const vel = DATOS.heroe.velocidadCasillasPorSegundo * TILE * dt;
+  if (dx && !cajaChoca(heroe.x + dx * vel, heroe.y)) heroe.x += dx * vel;
+  if (dy && !cajaChoca(heroe.x, heroe.y + dy * vel)) heroe.y += dy * vel;
+  // Transiciones de borde
+  const salidas = MUNDO.salidas[pantalla];
+  if (heroe.x < -14 && salidas.O) cambiarPantalla(salidas.O, ANCHO * TILE - 34, heroe.y);
+  else if (heroe.x > ANCHO * TILE - 18 && salidas.E) cambiarPantalla(salidas.E, 2, heroe.y);
+  else if (heroe.y < -14 && salidas.N) cambiarPantalla(salidas.N, heroe.x, ALTO * TILE - 34);
+  else if (heroe.y > ALTO * TILE - 18 && salidas.S) cambiarPantalla(salidas.S, heroe.x, 2);
+  heroe.x = Math.max(-10, Math.min(ANCHO * TILE - 22, heroe.x));
+  heroe.y = Math.max(-10, Math.min(ALTO * TILE - 22, heroe.y));
+  if (recienPulsado('ataque')) atacar(ahora);
+  if (recienPulsado('hablar')) interactuar();
+  if (recienPulsado('pocion')) usarPocion();
+  revisarRecogibles();
 }
 
 // ---------- Dibujo ----------
-function dibujarSprite(img, x, y) { ctx.drawImage(img, x, y); }
-function dibujarCorazonHUD(x, y, medios) {
-  ctx.save();
-  ctx.fillStyle = "rgba(10,6,20,0.55)";
-  ctx.fillRect(x, y, TILE, TILE);
-  if (medios >= 2) { ctx.drawImage(IMG.corazon, x, y); }
-  else if (medios === 1) {
-    ctx.beginPath(); ctx.rect(x, y, TILE / 2, TILE); ctx.clip();
-    ctx.drawImage(IMG.corazon, x, y);
+function dibujarLetrero(x, y) {
+  ctx.fillStyle = '#6b4a2a'; ctx.fillRect(x + 14, y + 14, 4, 14);
+  ctx.fillStyle = '#a97c46'; ctx.fillRect(x + 6, y + 4, 20, 12);
+  ctx.fillStyle = '#7c5a30'; ctx.fillRect(x + 6, y + 4, 20, 2);
+  ctx.fillStyle = '#3a2812'; ctx.fillRect(x + 9, y + 8, 14, 2); ctx.fillRect(x + 9, y + 12, 10, 2);
+}
+function dibujarMundo(ahora) {
+  const filas = MUNDO.pantallas[pantalla];
+  for (let ty = 0; ty < ALTO; ty++) for (let tx = 0; tx < ANCHO; tx++) {
+    const spr = TILE_SPRITE[filas[ty][tx]];
+    if (spr && imgSprites[spr]) ctx.drawImage(imgSprites[spr], tx * TILE, ty * TILE);
   }
-  ctx.restore();
-}
-function textoCentrado(texto, y, size, color, fuente) {
-  ctx.font = (fuente || "bold ") + size + "px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillStyle = color;
-  ctx.fillText(texto, canvas.width / 2, y);
-}
-function cajaDialogo(linea) {
-  ctx.fillStyle = "rgba(12,8,26,0.92)";
-  ctx.fillRect(12, ROWS * TILE - 84, COLS * TILE - 24, 72);
-  ctx.strokeStyle = "#f0b41e"; ctx.lineWidth = 2;
-  ctx.strokeRect(12, ROWS * TILE - 84, COLS * TILE - 24, 72);
-  ctx.font = "15px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.fillStyle = "#f2eee4";
-  // ajuste de línea simple por palabras
-  const palabras = String(linea).split(" ");
-  let l1 = "", l2 = "";
-  for (const p of palabras) { if ((l1 + " " + p).trim().length <= 46) l1 = (l1 + " " + p).trim(); else l2 = (l2 + " " + p).trim(); }
-  ctx.fillText(l1, 26, ROWS * TILE - 54);
-  if (l2) ctx.fillText(l2, 26, ROWS * TILE - 32);
-  textoCentrado("▼", ROWS * TILE - 18, 10, "#f0b41e", "");
-  ctx.textAlign = "left";
-}
-
-function dibujar(ahora) {
-  // Mundo
-  for (let cy = 0; cy < ROWS; cy++) for (let cx = 0; cx < COLS; cx++) {
-    dibujarSprite(IMG[TILE_SPRITE[tileEn(pantalla, cx, cy)]], cx * TILE, cy * TILE);
-  }
-  // Entidades
-  const ec = ENTIDADES.corazon;
-  if (!corazonTomado && pantalla === ec.pantalla) dibujarSprite(IMG.corazon, ec.x * TILE, ec.y * TILE);
-  for (const c of corazonesSuelo) dibujarSprite(IMG.corazon, c.x, c.y);
-  const es = ENTIDADES.estrella;
-  if (pantalla === es.pantalla && estado !== "fin") dibujarSprite(IMG.estrella_dorada, es.x * TILE, es.y * TILE);
-  const sb = ENTIDADES.sabio;
-  if (pantalla === sb.pantalla) dibujarSprite(IMG.sabio, sb.x * TILE, sb.y * TILE);
-  for (const sl of slimes) {
-    const img = (Math.floor(ahora / 400) % 2 === 0) ? IMG.slime_1 : IMG.slime_2;
-    if (ahora < sl.heridoHasta) { ctx.globalAlpha = 0.45; dibujarSprite(img, sl.x, sl.y); ctx.globalAlpha = 1; }
-    else dibujarSprite(img, sl.x, sl.y);
+  // Ítems del mapa
+  for (const h of MUNDO.herramientas)
+    if (h.pantalla === pantalla && !herramientas.has(h.id))
+      ctx.drawImage(imgSprites[h.sprite], h.x * TILE, h.y * TILE + Math.sin(ahora / 300 + h.x) * 2);
+  const l = MUNDO.linterna;
+  if (!linterna && l.pantalla === pantalla) ctx.drawImage(imgSprites.linterna, l.x * TILE, l.y * TILE);
+  for (const c of MUNDO.corazonesEscondidos)
+    if (c.pantalla === pantalla && !corazonesRecogidos.has(c.id))
+      ctx.drawImage(imgSprites.corazon, c.x * TILE, c.y * TILE + Math.sin(ahora / 280) * 2);
+  const e = MUNDO.estrella;
+  if (e.pantalla === pantalla) ctx.drawImage(imgSprites.estrella_dorada, e.x * TILE, e.y * TILE + Math.sin(ahora / 350) * 2);
+  for (const s of MUNDO.letreros) if (s.pantalla === pantalla) dibujarLetrero(s.x * TILE, s.y * TILE);
+  for (const n of MUNDO.npcs) if (n.pantalla === pantalla) ctx.drawImage(imgSprites[n.sprite], n.x * TILE, n.y * TILE);
+  for (const d of drops)
+    ctx.drawImage(imgSprites[d.tipo === 'corazon' ? 'corazon' : 'pocion'], d.x, d.y + Math.sin(ahora / 200) * 2);
+  for (const en of enemigos) {
+    const frames = SPRITE_ENEMIGO[en.tipo];
+    const f = frames[Math.floor(ahora / 260 + en.fase) % frames.length];
+    ctx.drawImage(imgSprites[f], en.x, en.y);
   }
   // Héroe
-  const parpadeo = ahora < heroe.invulnerableHasta && Math.floor(ahora / 90) % 2 === 0;
+  const parpadeo = ahora < heroe.invulnHasta && Math.floor(ahora / 90) % 2 === 0;
   if (!parpadeo) {
-    let img;
-    if (ahora < heroe.atacandoHasta) {
-      img = heroe.dir === "izquierda" ? IMG_F.heroe_ataque : IMG.heroe_ataque;
-      if (heroe.dir === "arriba") img = IMG.heroe_arriba;
-      if (heroe.dir === "abajo") img = IMG.heroe_abajo;
-    } else if (heroe.dir === "abajo") img = IMG.heroe_abajo;
-    else if (heroe.dir === "arriba") img = IMG.heroe_arriba;
-    else if (heroe.dir === "izquierda") img = IMG_F.heroe_lado;
-    else img = IMG.heroe_lado;
-    dibujarSprite(img, heroe.x, heroe.y);
-    if (ahora < heroe.atacandoHasta && (heroe.dir === "arriba" || heroe.dir === "abajo")) {
-      // espada dibujada en la dirección vertical
-      ctx.save();
-      const cxp = heroe.x + 16, cyp = heroe.y + (heroe.dir === "abajo" ? 30 : 2);
-      ctx.translate(cxp, cyp);
-      ctx.rotate(heroe.dir === "abajo" ? Math.PI * 0.75 : -Math.PI * 0.25);
-      ctx.drawImage(IMG.espada, -16, -16);
-      ctx.restore();
-    }
+    let spr = 'heroe_abajo';
+    if (ahora < heroe.ataqueHasta) spr = 'heroe_ataque';
+    else if (heroe.dir === 'arriba') spr = 'heroe_arriba';
+    else if (heroe.dir === 'izquierda') spr = 'heroe_lado_izq';
+    else if (heroe.dir === 'derecha') spr = 'heroe_lado';
+    ctx.drawImage(imgSprites[spr], heroe.x, heroe.y);
   }
-  // Letreros: placa pequeña dorada sobre el tile
-  for (const l of ENTIDADES.letreros) {
-    if (l.pantalla !== pantalla) continue;
-    ctx.fillStyle = "#84643a";
-    ctx.fillRect(l.x * TILE + 13, l.y * TILE + 14, 6, 12);
-    ctx.fillStyle = "#dcbc7e";
-    ctx.fillRect(l.x * TILE + 6, l.y * TILE + 4, 20, 12);
-    ctx.strokeStyle = "#160f24"; ctx.lineWidth = 1;
-    ctx.strokeRect(l.x * TILE + 6, l.y * TILE + 4, 20, 12);
-  }
-  // HUD de corazones
-  for (let i = 0; i < H.vidaMaximaMediosCorazones / 2; i++) {
-    dibujarCorazonHUD(8 + i * (TILE + 4), 8, Math.max(0, Math.min(2, vida - i * 2)));
-  }
-
-  if (estado === "titulo") {
-    ctx.fillStyle = "rgba(10,6,22,0.88)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(IMG.estrella_dorada, canvas.width / 2 - 32, 26, 64, 64);
-    textoCentrado(TEXTOS.titulo, 128, 27, "#ffe14d");
-    textoCentrado(TEXTOS.subtitulo, 154, 15, "#c9f1ff", "");
-    ctx.fillStyle = "#f2eee4"; ctx.font = "14px system-ui, sans-serif"; ctx.textAlign = "center";
-    TEXTOS.apertura.forEach((l, i) => ctx.fillText(l, canvas.width / 2, 196 + i * 22));
-    textoCentrado("Flechas / WASD · Z o Espacio: espada y hablar", 308, 12, "#aeb8c2", "");
-    textoCentrado("— pulsa una tecla o toca la pantalla —", 330, 13, "#f0b41e", "");
-  }
-  if (estado === "dialogo" && dialogo) cajaDialogo(dialogo.lineas[0]);
-  if (estado === "fin") {
-    ctx.fillStyle = "rgba(10,6,22,0.9)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(IMG.estrella_dorada, canvas.width / 2 - 32, 40, 64, 64);
-    ctx.fillStyle = "#ffe14d"; ctx.font = "bold 22px system-ui, sans-serif"; ctx.textAlign = "center";
-    TEXTOS.fin.forEach((l, i) => ctx.fillText(l, canvas.width / 2, 150 + i * 30));
-    textoCentrado("— pulsa una tecla para jugar otra vez —", 316, 12, "#aeb8c2", "");
+  // Oscuridad de la Cueva
+  if (pantalla.startsWith('cueva')) {
+    const radio = (linterna ? DATOS.items.linterna.radioLuzConLinternaCasillas
+      : DATOS.items.linterna.radioLuzSinLinternaCasillas) * TILE;
+    const cxp = heroe.x + 16, cyp = heroe.y + 16;
+    const grad = ctx.createRadialGradient(cxp, cyp, radio * 0.55, cxp, cyp, radio + 46);
+    grad.addColorStop(0, 'rgba(3,0,12,0)');
+    grad.addColorStop(1, 'rgba(3,0,12,0.97)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, ANCHO * TILE, ALTO * TILE);
   }
 }
+function dibujarDialogo() {
+  if (!dialogo) return;
+  const texto = dialogo.lineas[dialogo.i];
+  ctx.fillStyle = 'rgba(10,6,24,0.92)';
+  ctx.fillRect(10, ALTO * TILE - 86, ANCHO * TILE - 20, 76);
+  ctx.strokeStyle = '#f0b41e'; ctx.lineWidth = 2;
+  ctx.strokeRect(10, ALTO * TILE - 86, ANCHO * TILE - 20, 76);
+  ctx.fillStyle = '#f2eee4';
+  ctx.font = '15px system-ui, sans-serif';
+  const palabras = texto.split(' ');
+  let linea = '', yy = ALTO * TILE - 60;
+  for (const p of palabras) {
+    if (ctx.measureText(linea + ' ' + p).width > ANCHO * TILE - 52 && linea) {
+      ctx.fillText(linea, 24, yy); yy += 19; linea = p;
+    } else linea = linea ? linea + ' ' + p : p;
+  }
+  ctx.fillText(linea, 24, yy);
+  ctx.fillStyle = '#ffe14d';
+  ctx.font = '12px system-ui, sans-serif';
+  ctx.fillText(dialogo.i < dialogo.lineas.length - 1 ? '▼ sigue' : '▼ cierra', ANCHO * TILE - 86, ALTO * TILE - 18);
+  ctx.fillStyle = '#8a93a3';
+  ctx.fillText('✕', ANCHO * TILE - 30, ALTO * TILE - 66);
+}
+function dibujarTitulo(ahora) {
+  ctx.fillStyle = '#0d0518';
+  ctx.fillRect(0, 0, ANCHO * TILE, ALTO * TILE);
+  const filas = MUNDO.pantallas.aldea;
+  ctx.globalAlpha = 0.35;
+  for (let ty = 0; ty < ALTO; ty++) for (let tx = 0; tx < ANCHO; tx++) {
+    const spr = TILE_SPRITE[filas[ty][tx]];
+    if (spr && imgSprites[spr]) ctx.drawImage(imgSprites[spr], tx * TILE, ty * TILE);
+  }
+  ctx.globalAlpha = 1;
+  ctx.drawImage(imgSprites.estrella_dorada, ANCHO * TILE / 2 - 16, 26 + Math.sin(ahora / 400) * 3);
+  ctx.fillStyle = '#ffe14d';
+  ctx.font = 'bold 30px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(TEXTOS.titulo, ANCHO * TILE / 2, 104);
+  ctx.fillStyle = '#c9f1ff';
+  ctx.font = '15px system-ui, sans-serif';
+  ctx.fillText(TEXTOS.subtitulo, ANCHO * TILE / 2, 130);
+  ctx.fillStyle = '#f2eee4';
+  ctx.font = '14px system-ui, sans-serif';
+  TEXTOS.apertura.forEach((l, i) => ctx.fillText(l, ANCHO * TILE / 2, 168 + i * 20));
+  ctx.fillStyle = '#ffe14d';
+  ctx.font = 'bold 14px system-ui, sans-serif';
+  ctx.fillText(hayPartida ? '— Continúa tu partida: pulsa Enter o toca la pantalla —'
+    : '— Pulsa Enter o toca la pantalla para empezar —', ANCHO * TILE / 2, 316);
+  ctx.textAlign = 'left';
+}
+function dibujarFin() {
+  ctx.fillStyle = '#0d0518';
+  ctx.fillRect(0, 0, ANCHO * TILE, ALTO * TILE);
+  ctx.drawImage(imgSprites.estrella_dorada, ANCHO * TILE / 2 - 16, 40);
+  ctx.fillStyle = '#f2eee4';
+  ctx.font = '15px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  TEXTOS.fin.forEach((l, i) => ctx.fillText(l, ANCHO * TILE / 2, 120 + i * 24));
+  ctx.textAlign = 'left';
+}
 
-// ---------- Bucle ----------
-let ultimo = performance.now();
+// ---------- HUD ----------
+function pintarHUD() {
+  const cont = document.getElementById('corazones');
+  let html = '';
+  const total = heroe.vidaMax / 2;
+  for (let i = 0; i < total; i++) {
+    const v = heroe.vida - i * 2;
+    html += '<span class="cor' + (v >= 2 ? '' : v === 1 ? ' mitad' : ' vacio') + '">♥</span>';
+  }
+  cont.innerHTML = html;
+  const iconos = document.getElementById('iconos');
+  iconos.innerHTML = '';
+  const lista = [
+    ['escuadra', herramientas.has('escuadra')], ['compas_item', herramientas.has('compas')],
+    ['plomada', herramientas.has('plomada')], ['linterna', linterna], ['pocion', pocion]
+  ];
+  for (const [spr, tiene] of lista) {
+    const c = document.createElement('canvas');
+    c.width = 32; c.height = 32;
+    if (!tiene) c.className = 'no-tiene';
+    c.getContext('2d').drawImage(imgSprites[spr], 0, 0);
+    iconos.appendChild(c);
+  }
+  document.getElementById('btn-pocion').disabled = !pocion;
+}
+function pintarMinimapa() {
+  const mm = document.getElementById('minimapa').getContext('2d');
+  mm.fillStyle = '#160b28'; mm.fillRect(0, 0, 68, 56);
+  for (const [nombre, [c, f]] of Object.entries(REJILLA)) {
+    const x = 2 + c * 14, y = 2 + f * 14;
+    mm.fillStyle = visitadas.has(nombre) ? '#5f3d8f' : '#241538';
+    mm.fillRect(x, y, 12, 12);
+    if (nombre === pantalla) { mm.strokeStyle = '#ffe14d'; mm.lineWidth = 2; mm.strokeRect(x, y, 12, 12); }
+  }
+  const dentroCueva = pantalla.startsWith('cueva'), dentroTemplo = pantalla.startsWith('templo_') && pantalla !== 'templo_ext';
+  mm.fillStyle = dentroCueva ? '#ffe14d' : (visitadas.has('cueva_entrada') ? '#5f3d8f' : '#241538');
+  mm.fillRect(2, 46, 12, 8);
+  mm.fillStyle = dentroTemplo ? '#ffe14d' : (visitadas.has('templo_vestibulo') ? '#5f3d8f' : '#241538');
+  mm.fillRect(18, 46, 12, 8);
+}
+
+// ---------- Bucle principal ----------
+cargarEnemigos();
+pintarHUD(); pintarMinimapa();
+let ultimoT = performance.now();
 function bucle(ahora) {
-  const dt = Math.min(0.05, (ahora - ultimo) / 1000);
-  ultimo = ahora;
-  actualizar(dt, ahora);
-  dibujar(ahora);
+  const dt = Math.min(0.05, (ahora - ultimoT) / 1000);
+  ultimoT = ahora;
+  if (recienPulsado('sonido')) {
+    const b = document.getElementById('btn-sonido');
+    b.textContent = Musica.alternarSilencio() ? '🔇' : '🔊';
+  }
+  if (estado === 'titulo') {
+    Musica.tema('titulo');
+    if (recienPulsado('hablar') || recienPulsado('ataque')) {
+      estado = 'juego';
+      Musica.tema(TEMA_POR_ZONA[pantalla] || 'aventura');
+      if (herramientas.size === 0 && !hayPartida) abrirDialogo(TEXTOS.apertura);
+    }
+    dibujarTitulo(ahora);
+  } else if (estado === 'dialogo') {
+    dibujarMundo(ahora);
+    dibujarDialogo();
+    if (recienPulsado('hablar') || recienPulsado('ataque')) avanzarDialogo();
+  } else if (estado === 'fin') {
+    dibujarFin();
+  } else {
+    actualizarHeroe(dt, ahora);
+    actualizarEnemigos(dt, ahora);
+    dibujarMundo(ahora);
+  }
+  recien.clear();
   requestAnimationFrame(bucle);
 }
 requestAnimationFrame(bucle);
+
+// Gancho de estado para la verificación automática (solo lectura de conveniencia).
+window.JUEGO = { get estado() { return estado; }, get pantalla() { return pantalla; },
+  get heroe() { return heroe; }, get herramientas() { return herramientas; },
+  get linterna() { return linterna; }, get enemigos() { return enemigos; },
+  ir(pan, x, y) { cambiarPantalla(pan, x * TILE, y * TILE); } };

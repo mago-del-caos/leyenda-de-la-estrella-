@@ -1,87 +1,15 @@
-// La Leyenda de la Estrella — el mundo (Snok, Tierra 🐸)
-// Cuatro pantallas de 16×11 en disposición 2×2. Un carácter por tile.
-// Leyenda: . pasto · T árbol · W agua · P camino · R roca · C pared · D puerta · F flores
-// No pisables: T, W, R, C. Posiciones en (columna, fila), 0–15 y 0–10.
-// Nota del centro: el slime de la Aldea que traía el mapa se retiró al integrar,
-// porque el balance de Salamans fija la Aldea sin slimes (aldea segura).
-
+// mundo.js v2 — conversión de Aracknia del mundo de Snok 🐸 (16 pantallas).
 const MUNDO = {
-  aldea: [
-    "TTTTTTTTPPTTTTTT",
-    "TF....F.PP..F..T",
-    "T.CCCC..PP...FRT",
-    "T.CCCC..PP..T..T",
-    "T.CDCC..PP.....T",
-    "T.......PPPPPPPP",
-    "T.......PP.....T",
-    "T.F.....PP....TT",
-    "T..PPPPPPP..F..T",
-    "TR.T..F.PP...F.T",
-    "TTTTTTTTTTTTTTTT"
-  ],
-  bosque: [
-    "TTTTTTTTTTTTTTTT",
-    "TF...T..PP.....T",
-    "T.TT...FPP..T..T",
-    "T.T...T.PPF..T.T",
-    "T...R...PP.....T",
-    "T.T.....PPPPPPPP",
-    "T...T.R.PP....FT",
-    "T.....F.PP.T...T",
-    "T..T..T.PP..RT.T",
-    "T....T..PPF...TT",
-    "TTTTTTTTPPTTTTTT"
-  ],
-  lago: [
-    "TTTTTTTTTTTTTTTT",
-    "T..WWWW...WWWWWT",
-    "T.TWWWW..RWWWWWT",
-    "T..WWWW...WWWWWT",
-    "TPPPPPPPPPWWWWWT",
-    "PPPPPPPPP.WWWWWT",
-    "T......PP.WWWWWT",
-    "T..F...PP.WWWWWT",
-    "T.T....PPR..WWWT",
-    "T....F.PP..FWWWT",
-    "TTTTTTTPPTTTTTTT"
-  ],
-  claro: [
-    "TTTTTTTPPTTTTTTT",
-    "T......PP......T",
-    "T.TT...PP...T..T",
-    "T.....FPPF...T.T",
-    "T...F..FF..F...T",
-    "PPPPPPPPP......T",
-    "T...F..FF..F..TT",
-    "T..R..F..F..R..T",
-    "T.T..........T.T",
-    "T....T.....T...T",
-    "TTTTTTTTTTTTTTTT"
-  ]
-};
-
-// Conexiones borde a borde (verificado: las salidas coinciden en ambas pantallas)
-const SALIDAS = {
-  aldea:  { norte: "bosque", este: "claro" },
-  bosque: { sur: "aldea",    este: "lago" },
-  lago:   { oeste: "bosque", sur: "claro" },
-  claro:  { oeste: "aldea",  norte: "lago" }
-};
-
-// Entidades fijas por pantalla: [columna, fila]
-const ENTIDADES = {
-  inicioHeroe: { pantalla: "aldea", x: 8, y: 8 },
-  sabio:       { pantalla: "aldea", x: 4, y: 5 },
-  letreros: [
-    { pantalla: "aldea",  x: 7, y: 7, texto: "aldea" },
-    { pantalla: "bosque", x: 7, y: 6, texto: "bosque" }
-  ],
-  slimes: {
-    aldea:  [],
-    bosque: [[3, 3], [11, 2], [5, 8]],
-    lago:   [[3, 8], [11, 8]],
-    claro:  [[5, 5], [10, 5], [8, 7]]
-  },
-  corazon: { pantalla: "bosque", x: 1, y: 1 },
-  estrella: { pantalla: "claro", x: 8, y: 4 }
+  pantallas: {"montana": ["^^^^^^^^^^^^^^^^", "^....^.PP......^", "^......PP....^.^", "^..EPPPPP......^", "^...R.^PPR..^^^^", "^PPPPPPPPPPPPPPP", "^...R.^PP......^", "^^R....PP.....^^", "^^..^..PP.R.^..^", "^^.R...PP^.....^", "^^^^^^^PP^^^^^^^"], "ruinas": ["TTTTTTTTTTTTTTTT", "T.....CPP..R..RT", "T...C..PPPPPPC.T", "T......PP.RRR..T", "T......PP......T", "PPPPPPPPPPPPPPPP", "T.C....PP.C..R.T", "T...C..PP.RR...T", "T....R.PPCR..R.T", "T.R....PP.....CT", "TTTTTTTPPTTTTTTT"], "templo_ext": ["TTTTTTTTTTTTTTTT", "T...F.CCCCC....T", "T..T..CCGCC..F.T", "T...F.FPP.T....T", "T.T.T.FPP......T", "PPPPPPPPPPPPPPPP", "T......PP...TT.T", "T.F....PP..T...T", "T......PP.F....T", "T......PP.F.T..T", "TTTTTTTPPTTTTTTT"], "torre": ["^^^^^^^^^^^^^^^^", "^......PP^.R...^", "^^.R...RPR.^...^", "^....^.PP.....^^", "^.....^PP....R.^", "PPPPPPPPPPPPPPP^", "^.....RPP.^^...^", "^R.....PP......^", "^.....^PP.....^^", "^..^R..PPRR..^.^", "^^^^^^^PP^^^^^^^"], "bosque": ["TTTTTTTPPTTTTTTT", "T.FT...PPT....TT", "T..TTF.PP......T", "TT...FTPP......T", "T.FTT..PPF.....T", "TPPPPPPPPPPPPPPP", "TT....TPP......T", "T.T..T.PP.....TT", "T..T..TPPF..T..T", "T......PP..T...T", "TTTTTTTPPTTTTTTT"], "lago": ["TTTTTTTPPTTTTTTT", "T..WWWWPP.WWWWWT", "T..WWWWPPFWWWWWT", "T..WWWWPPTWWWWWT", "T....T.PP.WWWWWT", "PPPPPPPPPBBBBBBP", "T.T....PP.WWWWWT", "T...T..PP.WWWWWT", "T.....FPP......T", "T..T...PP.FTF..T", "TTTTTTTPPTTTTTTT"], "jardin": ["TTTTTTTPPTTTTTTT", "T.FF.F.PP......T", "T.TFTF.PP..F...T", "T.F....PP.....TT", "T..F...PP.F.FF.T", "PPPPPPPPPPPPPPPP", "T.F..F.PPFT.TF.T", "T......PP..F.F.T", "T.FF.F.PP.FT...T", "TF..F.FPP.F..F.T", "TTTTTTTPPTTTTTTT"], "cementerio": ["TTTTTTTPPTTTTTTT", "TU.....PP......T", "T..U.T.PP......T", "TUU....PP...T..T", "T...U..PPUU..U.T", "PPPPPPPPPPPPPPPT", "T..U...PP.T....T", "T...T..PP.UUT.TT", "TU..U..PP.....UT", "T......PP.U...UT", "TTTTTTTPPTTTTTTT"], "aldea": ["TTTTTTTPPTTTTTTT", "TT.T...PP......T", "T.CCCC.PP..T...T", "T.C..CFPP......T", "T.CDCC.PP.F....T", "TPPPPPPPPPPPPPPP", "TT.....PPF...T.T", "T......PPF.....T", "T...FF.PP....F.T", "T....F.PP......T", "TTTTTTTTTTTTTTTT"], "mercado": ["TTTTTTTPPTTTTTTT", "T.....FPP......T", "TTCC...PP...CC.T", "T.C..T.PP....C.T", "T......PP......T", "PPPPPPPPPPPPPPPP", "T......PP....F.T", "T......PPF.T...T", "TF.C...PP..TC..T", "T......PP.F....T", "TTTTTTTTTTTTTTTT"], "claro": ["TTTTTTTPPTTTTTTT", "T.F....PP....FFT", "T..FFF.PPT.....T", "T.F..FFPP....FFT", "TT.F...PP.T....T", "PPPPPPPPPPPPPPPP", "T......PP......T", "TT..F..PP..FF..T", "TT....FPP.T....T", "T.F...FPP.....TT", "TTTTTTTTTTTTTTTT"], "muelle": ["TTTTTTTPPTTTTWWW", "TS.S...PP..SSWWW", "TS....RPP..SSWWW", "T...S.SPPS.SSWWW", "TS...S.PPS.SSWWW", "PPPPPPPPPBBBBBBW", "T...S..PP.RSSWWW", "TRSS...PP..SSWWW", "T.S....PP.SSSWWW", "TSS...RPP..SSWWW", "TTTTTTTTTTTTTWWW"], "cueva_entrada": ["RRRRRRRRRRRRRRRR", "R......PP..R..^R", "R.....^PP..R...R", "R......PP.R...RR", "R.R...RPP....R.R", "RPEPPPPPPPPPPPPP", "R.^....PP..R...R", "R...R..PPR...R.R", "R..R.RRPP..^...R", "RR.^..^PP....R.R", "RRRRRRRRRRRRRRRR"], "cueva_camara": ["RRRRRRRRRRRRRRRR", "R...RRRPP...R^.R", "RR.....PPPPPPP.R", "R...^.RPP......R", "R......PP...R..R", "PPPPPPPPPPPPPPPR", "R..R...PP.RR...R", "R.....RPP......R", "R....R.PP.^R...R", "R....R^PP^RR...R", "RRRRRRRRRRRRRRRR"], "templo_vestibulo": ["CCCCCCCCCCCCCCCC", "C......PPC.....C", "C......PP......C", "C..CC..PP......C", "C......PPR.....C", "CEPPPPPPPPPPPPPP", "C.....CPPC..R..C", "C......PP.....CC", "C...C..PPC..R..C", "C......PP.R....C", "CCCCCCCCCCCCCCCC"], "templo_camara": ["CCCCCCCCCCCCCCCC", "C......PP...CF.C", "C..C...PP......C", "C......PP..AAA.C", "C..F..FPP...F..C", "PPPPPPPPPPPPPPPC", "C.F..C.PP....F.C", "CFF..CFPP......C", "C..C.C.PP......C", "C..F...PP......C", "CCCCCCCCCCCCCCCC"]},
+  salidas: {"montana": {"N": null, "S": "bosque", "O": null, "E": "ruinas"}, "ruinas": {"N": null, "S": "lago", "O": "montana", "E": "templo_ext"}, "templo_ext": {"N": null, "S": "jardin", "O": "ruinas", "E": "torre"}, "torre": {"N": null, "S": "cementerio", "O": "templo_ext", "E": null}, "bosque": {"N": "montana", "S": "aldea", "O": null, "E": "lago"}, "lago": {"N": "ruinas", "S": "mercado", "O": "bosque", "E": "jardin"}, "jardin": {"N": "templo_ext", "S": "claro", "O": "lago", "E": "cementerio"}, "cementerio": {"N": "torre", "S": "muelle", "O": "jardin", "E": null}, "aldea": {"N": "bosque", "S": null, "O": null, "E": "mercado"}, "mercado": {"N": "lago", "S": null, "O": "aldea", "E": "claro"}, "claro": {"N": "jardin", "S": null, "O": "mercado", "E": "muelle"}, "muelle": {"N": "cementerio", "S": null, "O": "claro", "E": null}, "cueva_entrada": {"N": null, "S": null, "O": null, "E": "cueva_camara"}, "cueva_camara": {"N": null, "S": null, "O": "cueva_entrada", "E": null}, "templo_vestibulo": {"N": null, "S": null, "O": null, "E": "templo_camara"}, "templo_camara": {"N": null, "S": null, "O": "templo_vestibulo", "E": null}},
+  heroeInicio: {"pantalla": "aldea", "x": 8, "y": 8},
+  npcs: [{"id": "cantero", "pantalla": "aldea", "x": 4, "y": 5, "sprite": "npc_cantero"}, {"id": "mercader", "pantalla": "mercado", "x": 8, "y": 4, "sprite": "npc_mercader"}, {"id": "nina", "pantalla": "jardin", "x": 5, "y": 4, "sprite": "npc_nina"}, {"id": "guardia", "pantalla": "templo_ext", "x": 8, "y": 4, "sprite": "npc_guardia"}],
+  letreros: [{"pantalla": "aldea", "x": 7, "y": 7, "texto": "aldea"}, {"pantalla": "bosque", "x": 7, "y": 7, "texto": "bosque"}, {"pantalla": "ruinas", "x": 7, "y": 7, "texto": "ruinas"}, {"pantalla": "jardin", "x": 7, "y": 7, "texto": "jardin"}, {"pantalla": "mercado", "x": 7, "y": 7, "texto": "mercado"}, {"pantalla": "templo_ext", "x": 6, "y": 7, "texto": "templo"}],
+  herramientas: [{"id": "escuadra", "pantalla": "ruinas", "x": 12, "y": 2, "sprite": "escuadra"}, {"id": "compas", "pantalla": "cueva_camara", "x": 13, "y": 2, "sprite": "compas_item"}, {"id": "plomada", "pantalla": "torre", "x": 8, "y": 1, "sprite": "plomada"}],
+  linterna: {"pantalla": "mercado", "x": 10, "y": 4},
+  estrella: {"pantalla": "templo_camara", "x": 12, "y": 5},
+  corazonesEscondidos: [{"id": "cor_bosque", "pantalla": "bosque", "x": 1, "y": 1}, {"id": "cor_cueva", "pantalla": "cueva_entrada", "x": 2, "y": 1}, {"id": "cor_cementerio", "pantalla": "cementerio", "x": 13, "y": 1}],
+  enemigos: [{"pantalla": "muelle", "tipo": "slime", "x": 10, "y": 4}, {"pantalla": "muelle", "tipo": "slime", "x": 12, "y": 7}, {"pantalla": "bosque", "tipo": "slime", "x": 3, "y": 3}, {"pantalla": "bosque", "tipo": "slime", "x": 11, "y": 2}, {"pantalla": "bosque", "tipo": "slime", "x": 5, "y": 8}, {"pantalla": "lago", "tipo": "slime", "x": 3, "y": 8}, {"pantalla": "lago", "tipo": "slime", "x": 11, "y": 8}, {"pantalla": "claro", "tipo": "slime", "x": 5, "y": 4}, {"pantalla": "claro", "tipo": "slime", "x": 10, "y": 6}, {"pantalla": "claro", "tipo": "slime", "x": 12, "y": 3}, {"pantalla": "cementerio", "tipo": "arana", "x": 4, "y": 3}, {"pantalla": "cementerio", "tipo": "arana", "x": 11, "y": 4}, {"pantalla": "cementerio", "tipo": "arana", "x": 6, "y": 8}, {"pantalla": "montana", "tipo": "murcielago", "x": 4, "y": 3}, {"pantalla": "montana", "tipo": "murcielago", "x": 11, "y": 3}, {"pantalla": "montana", "tipo": "golem", "x": 10, "y": 7}, {"pantalla": "ruinas", "tipo": "arana", "x": 4, "y": 4}, {"pantalla": "ruinas", "tipo": "arana", "x": 11, "y": 6}, {"pantalla": "ruinas", "tipo": "golem", "x": 12, "y": 8}, {"pantalla": "torre", "tipo": "murcielago", "x": 4, "y": 3}, {"pantalla": "torre", "tipo": "murcielago", "x": 11, "y": 4}, {"pantalla": "torre", "tipo": "murcielago", "x": 5, "y": 7}, {"pantalla": "cueva_entrada", "tipo": "murcielago", "x": 6, "y": 3}, {"pantalla": "cueva_entrada", "tipo": "arana", "x": 11, "y": 7}, {"pantalla": "cueva_camara", "tipo": "murcielago", "x": 5, "y": 4}, {"pantalla": "cueva_camara", "tipo": "arana", "x": 9, "y": 7}, {"pantalla": "templo_vestibulo", "tipo": "golem", "x": 6, "y": 3}, {"pantalla": "templo_vestibulo", "tipo": "golem", "x": 10, "y": 7}],
+  teletransportes: [{"pantalla": "montana", "x": 3, "y": 3, "destino": "cueva_entrada", "dx": 3, "dy": 5}, {"pantalla": "cueva_entrada", "x": 2, "y": 5, "destino": "montana", "dx": 3, "dy": 4}, {"pantalla": "templo_vestibulo", "x": 1, "y": 5, "destino": "templo_ext", "dx": 8, "dy": 3}],
+  puertaTemplo: { pantalla: "templo_ext", x: 8, y: 2, destino: "templo_vestibulo", dx: 2, dy: 5 }
 };

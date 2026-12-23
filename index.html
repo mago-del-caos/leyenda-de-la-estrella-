@@ -11,45 +11,75 @@
     margin: 0; min-height: 100vh; background: #12081f; color: #f2eee4;
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
     display: flex; flex-direction: column; align-items: center;
-    padding: 18px 10px 28px;
+    padding: 12px 8px 24px;
   }
-  h1 { margin: 4px 0 2px; font-size: 1.55rem; color: #ffe14d; letter-spacing: .02em; text-align: center; }
-  .sub { margin: 0 0 14px; color: #c9f1ff; font-size: .95rem; text-align: center; }
+  h1 { margin: 2px 0 0; font-size: 1.4rem; color: #ffe14d; letter-spacing: .02em; text-align: center; }
+  .sub { margin: 0 0 10px; color: #c9f1ff; font-size: .9rem; text-align: center; }
+  #hud {
+    width: min(96vw, 512px); display: flex; align-items: center; gap: 10px;
+    background: #1d1030; border: 2px solid #5f3d8f; border-radius: 8px;
+    padding: 5px 10px; margin-bottom: 8px; min-height: 44px;
+  }
+  #corazones { font-size: 1.05rem; letter-spacing: 1px; white-space: nowrap; }
+  .cor { color: #ff5566; }
+  .cor.mitad { background: linear-gradient(90deg, #ff5566 50%, #4a2430 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .cor.vacio { color: #4a2430; }
+  #iconos { display: flex; gap: 5px; align-items: center; }
+  #iconos canvas { width: 26px; height: 26px; image-rendering: pixelated; }
+  .no-tiene { opacity: .22; filter: grayscale(1); }
+  #minimapa { margin-left: auto; image-rendering: pixelated; }
+  #btn-sonido {
+    background: #241538; color: #f2eee4; border: 2px solid #5f3d8f; border-radius: 8px;
+    font-size: 1rem; width: 38px; height: 34px; cursor: pointer; flex: none;
+  }
   #marco {
     border: 3px solid #f0b41e; border-radius: 6px; line-height: 0;
     box-shadow: 0 0 0 3px #160f24, 0 12px 32px rgba(0,0,0,.55);
     max-width: 96vw;
   }
-  canvas { width: 100%; height: auto; display: block; image-rendering: pixelated; }
-  .ayuda { margin: 12px 0 0; color: #aeb8c2; font-size: .85rem; text-align: center; max-width: 540px; }
+  canvas#juego { width: 100%; height: auto; display: block; image-rendering: pixelated; touch-action: none; }
+  .ayuda { margin: 10px 0 0; color: #aeb8c2; font-size: .83rem; text-align: center; max-width: 540px; }
   .ayuda b { color: #f2eee4; }
   #controles {
-    display: none; margin-top: 16px; width: min(96vw, 512px);
-    justify-content: space-between; align-items: center; gap: 12px;
+    display: none; margin-top: 14px; width: min(96vw, 512px);
+    justify-content: space-between; align-items: center; gap: 8px;
     touch-action: none; user-select: none; -webkit-user-select: none;
   }
   @media (pointer: coarse) { #controles { display: flex; } }
-  .cruceta { display: grid; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 52px); gap: 4px; }
-  .cruceta button, #btn-espada {
+  .cruceta { display: grid; grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(3, 50px); gap: 4px; }
+  .cruceta button, .accion button {
     background: #241538; color: #f2eee4; border: 2px solid #5f3d8f; border-radius: 10px;
-    font-size: 1.25rem; line-height: 1; cursor: pointer; touch-action: none;
+    font-size: 1.2rem; line-height: 1; cursor: pointer; touch-action: none;
   }
-  .cruceta button:active, #btn-espada:active { background: #3e2766; }
+  .cruceta button:active, .accion button:active { background: #3e2766; }
   #btn-arriba { grid-area: 1 / 2; } #btn-izquierda { grid-area: 2 / 1; }
   #btn-abajo { grid-area: 3 / 2; } #btn-derecha { grid-area: 2 / 3; }
-  #btn-espada { width: 76px; height: 76px; border-radius: 50%; border-color: #f0b41e; font-size: 1.7rem; }
-  footer { margin-top: 20px; color: #767f8a; font-size: .78rem; text-align: center; max-width: 540px; }
+  .accion { display: flex; gap: 10px; align-items: center; }
+  .accion button { width: 64px; height: 64px; border-radius: 50%; font-size: 1.5rem; }
+  #btn-espada { border-color: #f0b41e; }
+  #btn-hablar { border-color: #7fd4ff; }
+  #btn-pocion { width: 52px; height: 52px; font-size: 1.2rem; }
+  #btn-pocion:disabled { opacity: .35; }
+  footer { margin-top: 18px; color: #767f8a; font-size: .76rem; text-align: center; max-width: 540px; }
+  #borrar { color: #8a93a3; background: none; border: none; text-decoration: underline; cursor: pointer; font-size: .76rem; margin-top: 6px; }
 </style>
 </head>
 <body>
   <h1>La Leyenda de la Estrella</h1>
   <p class="sub">El valle espera a su héroe</p>
 
+  <div id="hud">
+    <div id="corazones" aria-label="Vida"></div>
+    <div id="iconos"></div>
+    <canvas id="minimapa" width="68" height="56"></canvas>
+    <button id="btn-sonido" aria-label="Sonido">🔊</button>
+  </div>
+
   <div id="marco">
     <canvas id="juego" width="512" height="352"></canvas>
   </div>
 
-  <p class="ayuda"><b>Flechas</b> o <b>WASD</b> para moverte · <b>Z</b> o <b>Espacio</b> para la espada, hablar y leer · Habla con el sabio, cruza el Bosque y el Lago, y recupera la Estrella Dorada del Claro.</p>
+  <p class="ayuda"><b>Flechas</b> o <b>WASD</b> moverte · <b>Z</b>/<b>J</b> espada · <b>X</b>/<b>K</b>/<b>E</b>/<b>Enter</b> hablar, leer y abrir · <b>P</b> poción · <b>M</b> sonido. En diálogo, pulsa hablar o toca el cuadro para seguir. Reúne la escuadra, el compás y la plomada, y abre el Templo.</p>
 
   <div id="controles" aria-hidden="true">
     <div class="cruceta">
@@ -58,15 +88,21 @@
       <button id="btn-abajo" aria-label="Abajo">▼</button>
       <button id="btn-derecha" aria-label="Derecha">▶</button>
     </div>
-    <button id="btn-espada" aria-label="Espada">⚔</button>
+    <div class="accion">
+      <button id="btn-pocion" aria-label="Poción">🧪</button>
+      <button id="btn-hablar" aria-label="Hablar">💬</button>
+      <button id="btn-espada" aria-label="Espada">⚔</button>
+    </div>
   </div>
 
-  <footer>Un juego hecho entre cinco: el mundo de Snok 🐸 · los sprites de Pulplus 🐙 · el balance de Salamans 🦎 · los textos de Ibis 🪶 · el motor de Aracknia 🕷️</footer>
+  <footer>Un juego hecho entre cinco: el mundo de Snok 🐸 · los sprites de Pulplus 🐙 · el balance de Salamans 🦎 · los textos de Ibis 🪶 · el motor y la música de Aracknia 🕷️</footer>
+  <button id="borrar">Borrar partida guardada</button>
 
   <script src="sprites.js"></script>
   <script src="datos.js"></script>
   <script src="textos.js"></script>
   <script src="mundo.js"></script>
+  <script src="musica.js"></script>
   <script src="juego.js"></script>
 </body>
 </html>
