@@ -135,7 +135,17 @@ function tileEn(pan, tx, ty) {
   if (tx < 0 || tx >= ANCHO || ty < 0 || ty >= ALTO) return 'T';
   return MUNDO.pantallas[pan][ty][tx];
 }
-function esSolido(pan, tx, ty) { return SOLIDOS.has(tileEn(pan, tx, ty)); }
+function esSolido(pan, tx, ty) {
+  // Fuera de la rejilla: sólido SALVO en el borde donde hay salida (si no, el héroe jamás cruza).
+  if (tx < 0 || tx >= ANCHO || ty < 0 || ty >= ALTO) {
+    const s = MUNDO.salidas[pan] || {};
+    if (tx < 0) return !s.O;
+    if (tx >= ANCHO) return !s.E;
+    if (ty < 0) return !s.N;
+    return !s.S;
+  }
+  return SOLIDOS.has(tileEn(pan, tx, ty));
+}
 function cajaChoca(x, y) {
   // Caja de pies del héroe/enemigo: 20x12 px en la base.
   const x0 = Math.floor((x + 6) / TILE), x1 = Math.floor((x + 25) / TILE);
@@ -408,8 +418,9 @@ function actualizarHeroe(dt, ahora) {
   else if (heroe.x > ANCHO * TILE - 18 && salidas.E) cambiarPantalla(salidas.E, 2, heroe.y);
   else if (heroe.y < -14 && salidas.N) cambiarPantalla(salidas.N, heroe.x, ALTO * TILE - 34);
   else if (heroe.y > ALTO * TILE - 18 && salidas.S) cambiarPantalla(salidas.S, heroe.x, 2);
-  heroe.x = Math.max(-10, Math.min(ANCHO * TILE - 22, heroe.x));
-  heroe.y = Math.max(-10, Math.min(ALTO * TILE - 22, heroe.y));
+  // Red de seguridad muy holgada: NUNCA debe interferir con los umbrales de transición (-14 / 494 / 334).
+  heroe.x = Math.max(-40, Math.min(ANCHO * TILE + 8, heroe.x));
+  heroe.y = Math.max(-40, Math.min(ALTO * TILE + 8, heroe.y));
   if (recienPulsado('ataque')) atacar(ahora);
   if (recienPulsado('hablar')) interactuar();
   if (recienPulsado('pocion')) usarPocion();
