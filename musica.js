@@ -5,7 +5,12 @@
 const Musica = (() => {
   let ctx = null, master = null, gainMusica = null, gainSfx = null;
   let temaActual = null, paso = 0, siguienteNota = 0, timer = null;
-  let silencio = localStorage.getItem('leyenda_silencio') === '1';
+  // localStorage puede lanzar en WebViews con cookies bloqueadas: jamás debe tumbar el juego.
+  const storage = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } }
+  };
+  let silencio = storage.get('leyenda_silencio') === '1';
 
   function iniciar() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -90,7 +95,7 @@ const Musica = (() => {
 
   function alternarSilencio() {
     silencio = !silencio;
-    localStorage.setItem('leyenda_silencio', silencio ? '1' : '0');
+    storage.set('leyenda_silencio', silencio ? '1' : '0');
     if (master && ctx) master.gain.linearRampToValueAtTime(silencio ? 0 : 0.9, ctx.currentTime + 0.1);
     return silencio;
   }

@@ -2,6 +2,11 @@
 // Mundo de Snok 🐸 · sprites de Pulplus 🐙 · balance de Salamans 🦎 · textos de Ibis 🪶.
 'use strict';
 
+// Si la música fallara al cargar en algún navegador, el juego sigue sin sonido.
+if (typeof Musica === 'undefined') {
+  window.Musica = { iniciar() {}, tema() {}, sfx() {}, alternarSilencio() { return false; }, silencio: false };
+}
+
 const TILE = 32, ANCHO = 16, ALTO = 11;
 const lienzo = document.getElementById('juego');
 const ctx = lienzo.getContext('2d');
