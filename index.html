@@ -70,10 +70,15 @@
   footer { margin-top: 18px; color: #767f8a; font-size: .76rem; text-align: center; max-width: 540px; }
   #borrar { color: #8a93a3; background: none; border: none; text-decoration: underline; cursor: pointer; font-size: .76rem; margin-top: 6px; }
   /* Modo app (Android/iOS): compacto, todo visible en vertical sin desplazar. */
-  body.app { padding: 6px; height: 100dvh; overflow: hidden; }
+  body.app { padding: 6px; height: 100dvh; overflow: hidden; position: relative; }
   body.app h1, body.app .sub, body.app .ayuda, body.app footer, body.app #borrar { display: none; }
-  body.app #marco { width: min(96vw, calc((100dvh - 252px) * 1.5)); }
-  body.app #controles { display: flex; margin-top: auto; }
+  body.app #marco { width: min(96vw, calc((100dvh - 92px) * 1.5)); }
+  body.app #controles {
+    display: flex; position: absolute; left: 50%; transform: translateX(-50%);
+    bottom: 10px; width: min(96vw, calc((100dvh - 92px) * 1.5));
+    margin-top: 0; z-index: 6; pointer-events: none; padding: 0 6px;
+  }
+  body.app #controles button { pointer-events: auto; background: rgba(30, 17, 51, .62); }
 </style>
 </head>
 <body>
@@ -110,12 +115,12 @@
   <footer>Un juego hecho entre cinco: el mundo de Snok 🐸 · los sprites de Pulplus 🐙 · el balance de Salamans 🦎 · los textos de Ibis 🪶 · el motor y la música de Aracknia 🕷️</footer>
   <button id="borrar">Borrar partida guardada</button>
 
-  <script src="sprites.js?v=6"></script>
-  <script src="datos.js?v=6"></script>
-  <script src="textos.js?v=6"></script>
-  <script src="mundo.js?v=6"></script>
-  <script src="musica.js?v=6"></script>
-  <script src="juego.js?v=6"></script>
+  <script src="sprites.js?v=7"></script>
+  <script src="datos.js?v=7"></script>
+  <script src="textos.js?v=7"></script>
+  <script src="mundo.js?v=7"></script>
+  <script src="musica.js?v=7"></script>
+  <script src="juego.js?v=7"></script>
   <script>
     // PWA: instalable y jugable sin conexión (en la web; en la app nativa no aplica).
     if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {

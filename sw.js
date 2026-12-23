@@ -1,6 +1,6 @@
 // Service worker de «La Leyenda de la Estrella»: red primero, caché de respaldo.
 // Así las actualizaciones llegan al momento y el juego sigue abriendo sin conexión.
-const CACHE = 'leyenda-v6';
+const CACHE = 'leyenda-v7';
 const ARCHIVOS = [
   './', 'index.html', 'manifest.json',
   'sprites.js', 'datos.js', 'textos.js', 'mundo.js', 'musica.js', 'juego.js',
