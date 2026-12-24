@@ -10,7 +10,7 @@ const DATOS = {
     vidaInicialMediosCorazones: 6,       // 3 corazones
     vidaMaximaInicialMediosCorazones: 6,
     vidaMaximaFinalMediosCorazones: 12,  // 6 corazones, tras los 3 escondidos
-    danoEspadaGolpes: 1,
+    danoEspadaGolpes: 1,   // base; +1 por cada herramienta reunida (escuadra, compás, plomada) — ver atacar() en juego.js
     velocidadCasillasPorSegundo: 3.2,
     enfriamientoEspadaMs: 350,
     invulnerabilidadTrasDanoMs: 800,

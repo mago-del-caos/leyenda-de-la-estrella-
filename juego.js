@@ -248,7 +248,8 @@ function revisarRecogibles() {
     if (h.pantalla === pantalla && h.x === cx && h.y === cy && !herramientas.has(h.id)) {
       herramientas.add(h.id);
       Musica.sfx('item');
-      abrirDialogo(TEXTOS['herramienta_' + h.id]);
+      abrirDialogo([...TEXTOS['herramienta_' + h.id],
+        '⚔ Tu espada se templa con la herramienta: ahora golpea con fuerza ' + (DATOS.heroe.danoEspadaGolpes + herramientas.size) + '. Sin ella, el camino sería imposible.']);
       pintarHUD();
       return;
     }
@@ -312,7 +313,7 @@ function atacar(ahora) {
     const en = enemigos[i];
     const etx = Math.floor((en.x + 16) / TILE), ety = Math.floor((en.y + 16) / TILE);
     if (Math.abs(etx - tx) + Math.abs(ety - ty) <= 1 && Math.abs(en.x - heroe.x) < 44 && Math.abs(en.y - heroe.y) < 44) {
-      en.vida -= DATOS.heroe.danoEspadaGolpes;
+      en.vida -= DATOS.heroe.danoEspadaGolpes + herramientas.size;
       Musica.sfx('golpe');
       const d = DATOS.enemigos[en.tipo];
       if (!d.inmuneAlRetroceso) {
