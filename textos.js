@@ -75,7 +75,7 @@ const TEXTOS = {
   },
 
   letreros: {
-    aldea: "ALDEA DE LA AURORA — Aquí empieza el camino.",
+    aldea: "ALDEA DE LA AURORA — Aquí empieza el camino. Los viejos constructores empezaban por las Ruinas: nadie sube a la Torre con las manos vacías.",
     bosque: "BOSQUE SOMBRÍO — La luz duerme más adentro. Ten cuidado.",
     ruinas: "RUINAS DE LOS CONSTRUCTORES — Aquí yacen las piedras que nadie terminó de pulir.",
     jardin: "JARDÍN DEL NIVEL — Aquí todos nos encontramos en el nivel.",

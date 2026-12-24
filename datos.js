@@ -52,7 +52,7 @@ const DATOS = {
       probabilidadCorazon: 0.45
     },
     golem: {
-      vidaGolpesDeEspada: 8,
+      vidaGolpesDeEspada: 12,
       danoAlHeroeMediosCorazones: 4,     // 2 corazones: hay que esquivarlo
       velocidadCasillasPorSegundo: 0.55,
       enfriamientoDanoMs: 1200,
