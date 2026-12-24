@@ -9,7 +9,7 @@ const DATOS = {
   heroe: {
     vidaInicialMediosCorazones: 6,       // 3 corazones
     vidaMaximaInicialMediosCorazones: 6,
-    vidaMaximaFinalMediosCorazones: 12,  // 6 corazones, tras los 3 escondidos
+    vidaMaximaFinalMediosCorazones: 26,  // 13 corazones, tras los 10 escondidos del mundo completo
     danoEspadaGolpes: 1,   // base; +1 por cada herramienta reunida (escuadra, compás, plomada) — ver atacar() en juego.js
     velocidadCasillasPorSegundo: 3.2,
     enfriamientoEspadaMs: 350,
@@ -95,9 +95,9 @@ const DATOS = {
     corazonEscondido: {
       aumentaVidaMaximaMediosCorazones: 2,
       curaAlRecogerMediosCorazones: 2,
-      zonas: ["bosque", "cueva", "cementerio"],
-      total: 3
-      // 6 inicial + 3 x 2 = 12 medios = 6 corazones de vida máxima final
+      zonas: ["bosque", "cueva", "cementerio", "gruta", "marisma", "cumbre", "faro", "delta", "pozo", "templo"],
+      total: 10
+      // 6 inicial + 10 x 2 = 26 medios = 13 corazones de vida máxima final
     },
     pocion: {
       curaMediosCorazones: 4,
@@ -114,12 +114,32 @@ const DATOS = {
       radioLuzSinLinternaCasillas: 1.0,  // la Cueva se ve casi a oscuras
       zonaAfectada: "cueva"
     },
+    medallon: {
+      radioConLinternaCasillas: 5,     // con medallón, la luz llega más lejos (Salamans)
+      radioSinLinternaCasillas: 2.0
+    },
     estrella: {
       zona: "templo",
       efecto: "cierre_del_juego",
       restauraTodaLaVida: true,
       requiereHerramientas: 3
     }
+  },
+
+  // Los cinco jefes (Salamans, balance de la expansión). Vida en puntos:
+  // golpes = techo(vida / daño de espada 1-2-3-4). Ninguna reliquia daña jefes.
+  jefes: {
+    automata:         { vida: 12, dano: 2, velocidadCasillasPorSegundo: 0.7, enfriamientoDanoMs: 1200 },
+    cantero_corrupto: { vida: 18, dano: 2, velocidadCasillasPorSegundo: 0.9, enfriamientoDanoMs: 1200 },
+    guardian_sombra:  { vida: 24, dano: 3, velocidadCasillasPorSegundo: 1.6, enfriamientoDanoMs: 1000 },
+    esfinge:          { vida: 36, dano: 3, velocidadCasillasPorSegundo: 0.6, enfriamientoDanoMs: 1000 },
+    maestro_renegado: { vida: 48, dano: 4, velocidadCasillasPorSegundo: 1.2, enfriamientoDanoMs: 1200 }
+  },
+
+  reliquias: {
+    gancho:   { alcanceCasillas: 5, aturdeMs: 1000, enfriamientoMs: 2000 },
+    bomba:    { danoEnemigos: 2, radioCasillas: 1.6, retardoMs: 1000, enfriamientoMs: 10000 },
+    proyectil:{ danoMediosCorazones: 2, velocidadCasillasPorSegundo: 5 }
   },
 
   reglas: {

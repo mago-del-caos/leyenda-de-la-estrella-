@@ -271,6 +271,52 @@ const TEXTOS = {
     "El valle respira otra vez, y la noche vuelve a ser solo noche."
   ],
 
+  puerta_cerrada: [
+    "La puerta del Templo no se mueve.",
+    "Su cerradura pide las tres herramientas de los Constructores",
+    "y las tres reliquias del valle: el gancho, el medallón y la bomba.",
+    "Sin las seis piezas, nadie cruza."
+  ],
+
+  reliquia_gancho: [
+    "¡Has encontrado el Gancho de Cadena!",
+    "Su enseñanza: lo lejano no siempre está lejos;",
+    "a veces solo falta tender la mano con paciencia.",
+    "Pulsa C o el botón del gancho para aturdir enemigos a distancia."
+  ],
+
+  reliquia_medallon: [
+    "¡Has encontrado el Medallón del Ojo!",
+    "Su enseñanza: quien aprende a mirar, descubre",
+    "lo que la piedra escondía: secretos y luz en la sombra.",
+    "Los corazones ocultos en la oscuridad ahora se dejan ver."
+  ],
+
+  reliquia_bomba: [
+    "¡Has encontrado la Bomba Alquímica!",
+    "Su enseñanza: hay muros que no se pulen: se rompen,",
+    "pero la fuerza sin medida daña también a quien la usa.",
+    "Pulsa B o el botón de la bomba. Daña enemigos cercanos; a los jefes, nunca."
+  ],
+
+  pescadora: [
+    "El río no pelea con la piedra: la pule.",
+    "Yo pesco paciencia, que es lo que más abunda y menos se vende.",
+    "Si buscas la Cascada, sigue el agua hacia el norte."
+  ],
+
+  farero: [
+    "Yo guardo una luz pequeña para que otros no se pierdan.",
+    "La Estrella era la grande; la mía solo hace lo que puede.",
+    "Haz tú lo mismo, aprendiz: alumbra tu tramo."
+  ],
+
+  molinera: [
+    "El molino no discute con el viento: lo aprovecha.",
+    "Moler es pulir despacio, como tu oficio.",
+    "Si el grano se resiste, no es enemigo: es maestro."
+  ],
+
   fin: [
     "La Estrella arde otra vez sobre el Templo.",
     "El Autómata descansa, la Esfinge calla, el Cementerio duerme en paz",
