@@ -53,7 +53,8 @@ const REJILLA = { montana: [0, 0], ruinas: [1, 0], templo_ext: [2, 0], torre: [3
   aldea: [0, 2], mercado: [1, 2], claro: [2, 2], muelle: [3, 2] };
 
 // ---------- Estado ----------
-let estado = 'titulo'; // titulo | juego | dialogo | fin
+let estado = 'titulo'; // titulo | intro | juego | dialogo | fin
+let introPagina = 0;
 let pantalla = MUNDO.heroeInicio.pantalla;
 let heroe = { x: MUNDO.heroeInicio.x * TILE, y: MUNDO.heroeInicio.y * TILE, dir: 'abajo',
   vida: DATOS.heroe.vidaInicialMediosCorazones, vidaMax: DATOS.heroe.vidaMaximaInicialMediosCorazones,
@@ -464,11 +465,14 @@ function dibujarMundo(ahora) {
   // Héroe
   const parpadeo = ahora < heroe.invulnHasta && Math.floor(ahora / 90) % 2 === 0;
   if (!parpadeo) {
-    let spr = 'heroe_abajo';
-    if (ahora < heroe.ataqueHasta) spr = 'heroe_ataque';
-    else if (heroe.dir === 'arriba') spr = 'heroe_arriba';
-    else if (heroe.dir === 'izquierda') spr = 'heroe_lado_izq';
-    else if (heroe.dir === 'derecha') spr = 'heroe_lado';
+    const moviendo = pulsado('arriba') || pulsado('abajo') || pulsado('izquierda') || pulsado('derecha');
+    const paso = moviendo && Math.floor(ahora / 170) % 2 === 1 ? '_2' : '_1';
+    let spr = 'aprendiz_abajo_1';
+    if (ahora < heroe.ataqueHasta) spr = 'aprendiz_ataque_paleta';
+    else if (heroe.dir === 'arriba') spr = 'aprendiz_arriba' + paso;
+    else if (heroe.dir === 'abajo') spr = 'aprendiz_abajo' + paso;
+    else if (heroe.dir === 'izquierda') spr = 'aprendiz_izquierda' + paso;
+    else if (heroe.dir === 'derecha') spr = 'aprendiz_derecha' + paso;
     ctx.drawImage(imgSprites[spr], heroe.x, heroe.y);
   }
   // Oscuridad de la Cueva
@@ -524,13 +528,28 @@ function dibujarTitulo(ahora) {
   ctx.fillStyle = '#c9f1ff';
   ctx.font = '15px system-ui, sans-serif';
   ctx.fillText(TEXTOS.subtitulo, ANCHO * TILE / 2, 130);
+  ctx.drawImage(imgSprites.aprendiz_abajo_1, ANCHO * TILE / 2 - 32, 148, 64, 64);
   ctx.fillStyle = '#f2eee4';
   ctx.font = '14px system-ui, sans-serif';
-  TEXTOS.apertura.forEach((l, i) => ctx.fillText(l, ANCHO * TILE / 2, 168 + i * 20));
+  ctx.fillText('El aprendiz constructor y la luz que se apagó', ANCHO * TILE / 2, 244);
   ctx.fillStyle = '#ffe14d';
   ctx.font = 'bold 14px system-ui, sans-serif';
   ctx.fillText(hayPartida ? '— Continúa tu partida: pulsa Enter o toca la pantalla —'
     : '— Pulsa Enter o toca la pantalla para empezar —', ANCHO * TILE / 2, 316);
+  ctx.textAlign = 'left';
+}
+function dibujarIntro(ahora) {
+  ctx.fillStyle = '#0d0518';
+  ctx.fillRect(0, 0, ANCHO * TILE, ALTO * TILE);
+  ctx.drawImage(imgSprites.estrella_dorada, ANCHO * TILE / 2 - 16, 30 + Math.sin(ahora / 400) * 3);
+  const pagina = TEXTOS.historia_intro[introPagina];
+  ctx.fillStyle = '#f2eee4';
+  ctx.font = '16px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  pagina.forEach((l, i) => ctx.fillText(l, ANCHO * TILE / 2, 130 + i * 28));
+  ctx.fillStyle = '#ffe14d';
+  ctx.font = '12px system-ui, sans-serif';
+  ctx.fillText((introPagina + 1) + ' / ' + TEXTOS.historia_intro.length + '   ▼ toca o pulsa Enter', ANCHO * TILE / 2, ALTO * TILE - 22);
   ctx.textAlign = 'left';
 }
 function dibujarFin() {
@@ -599,11 +618,21 @@ function bucle(ahora) {
   if (estado === 'titulo') {
     Musica.tema('titulo');
     if (recienPulsado('hablar') || recienPulsado('ataque')) {
-      estado = 'juego';
-      Musica.tema(TEMA_POR_ZONA[pantalla] || 'aventura');
-      if (herramientas.size === 0 && !hayPartida) abrirDialogo(TEXTOS.apertura);
+      if (hayPartida) {
+        estado = 'juego';
+        Musica.tema(TEMA_POR_ZONA[pantalla] || 'aventura');
+      } else { estado = 'intro'; introPagina = 0; }
     }
     dibujarTitulo(ahora);
+  } else if (estado === 'intro') {
+    dibujarIntro(ahora);
+    if (recienPulsado('hablar') || recienPulsado('ataque')) {
+      introPagina++;
+      if (introPagina >= TEXTOS.historia_intro.length) {
+        estado = 'juego';
+        Musica.tema(TEMA_POR_ZONA[pantalla] || 'aventura');
+      }
+    }
   } else if (estado === 'dialogo') {
     dibujarMundo(ahora);
     dibujarDialogo();
